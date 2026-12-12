@@ -1,0 +1,17 @@
+[package]
+name = "twenty2020"
+version = "1.0.0"
+edition = "2021"
+description = "20-20-20 eye break reminders in the system tray"
+
+[dependencies]
+tray-icon = "0.28"
+tao = "0.38"
+notify-rust = "4"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
