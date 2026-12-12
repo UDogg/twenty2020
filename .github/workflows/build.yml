@@ -71,3 +71,37 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v4
+
+  # Every push to main publishes a release with the downloads attached.
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: [android, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dl
+      - name: Rename files
+        run: |
+          mkdir out
+          mv dl/android-apk/app-release.apk out/twenty2020-android.apk
+          mv dl/windows/twenty2020.exe out/twenty2020-windows.exe
+          mv dl/linux/twenty2020 out/twenty2020-linux
+          chmod +x out/twenty2020-linux
+          ls -la out
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v1.0.${{ github.run_number }}" out/* \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "20-20-20 v1.0.${{ github.run_number }}" \
+            --notes "Downloads:
+          - **Android**: twenty2020-android.apk
+          - **Windows**: twenty2020-windows.exe
+          - **Linux**: twenty2020-linux
+          - **iPhone**: install from a Mac with Xcode (see README)
+          - **Web**: https://udogg.github.io/twenty2020/"
