@@ -29,15 +29,24 @@ download from the **Artifacts** section:
 - **web**: static files; host them anywhere (GitHub Pages, Netlify, etc.).
   Notifications on web need HTTPS (or `localhost`).
 
-### iPhone / iPad / Mac
-Apple only allows installing apps built with Xcode on a Mac:
+### iPhone (free, no paid developer account)
+Needs a Mac. Apps installed with a free Apple ID stop opening after **7 days**,
+so repeat steps 4–5 weekly (or use AltStore/SideStore to auto-refresh).
 
-```bash
-flutter run --release -d <your-iphone>
-```
-
-With a free Apple ID the app stops opening after 7 days and needs re-installing
-from Xcode; a paid developer account ($99/yr) avoids that.
+1. On the Mac install Xcode (Mac App Store), then `brew install --cask flutter`
+   and `brew install cocoapods`.
+2. Clone this repo, run `flutter pub get`, then `open ios/Runner.xcworkspace`.
+3. In Xcode: Runner → Signing & Capabilities → Team → add your Apple ID
+   ("Personal Team"). If Xcode complains about the bundle ID, change it to
+   something unique like `com.yourname.twenty2020`.
+4. Plug the iPhone in, tap "Trust". Turn on Settings → Privacy & Security →
+   Developer Mode (it appears after the phone has been connected to Xcode; the
+   phone restarts).
+5. `flutter run --release` (must be **release**: debug builds won't open
+   without the Mac attached).
+6. First time only, on the iPhone: Settings → General → VPN & Device
+   Management → your Apple ID → Trust. Open the app, tap Start, allow
+   notifications.
 
 ## Android tips
 - On first start, allow notifications when asked.
