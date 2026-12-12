@@ -1,33 +1,47 @@
 # 20-20-20 Eye Breaks
 
 A tiny app that reminds you every **20 minutes** to look at something
-**20 feet (~6 m) away** for **20 seconds**. One Flutter codebase for Android,
-iOS, web, Windows, macOS and Linux.
+**20 feet (~6 m) away** for **20 seconds**.
 
-Tap **Start reminders** once. The app shows a countdown to the next break, and
-when a break comes it shows a 20-second "look far away" countdown on screen.
+| Folder | What | Platforms | Size |
+|---|---|---|---|
+| `lib/` | Flutter app | Android, iPhone, macOS | ~20 MB APK |
+| `webapp/` | Plain HTML/JS web app (installable) | Any browser | ~60 KB |
+| `desktop/` | Rust system-tray app | Windows, Linux | ~1–2 MB |
 
-## How reminders work on each platform
+## How reminders work
 
-| Platform | Keeps reminding when the app is closed? |
-|---|---|
-| Android, iPhone/iPad, macOS | ✅ Yes. The phone/OS schedules a repeating notification. |
-| Web (any browser), Windows, Linux | ⚠️ Only while the app/tab is open (minimised is fine). |
-
-Browsers and Windows/Linux have no way to schedule repeating local
-notifications, so there the app sends them itself while it is running.
+- **Android / iPhone / macOS**: tap **Start reminders** once. The OS repeats
+  the notification, so it keeps working when the app is closed.
+- **Windows / Linux tray app**: runs in the system tray and starts reminding as
+  soon as it opens. Each break sends "look away" and, 20 seconds later,
+  "done". Right-click the tray icon for **Pause**, **Test**, **Quit**.
+- **Web**: works while the tab (or installed web app) is open; minimised is
+  fine. Shows a 20-second countdown on screen and plays a soft beep.
 
 ## Getting the apps
 
-Every push to GitHub runs **Actions → Build apps**. Open the latest run and
-download from the **Artifacts** section:
+Every push runs **Actions → Build apps**. Open the latest run and download from
+**Artifacts**:
 
-- **android-apk**: unzip it, copy `app-release.apk` to the phone, open it and
-  allow "install from unknown sources".
-- **windows**: unzip and run `twenty2020.exe` (keep the other files next to it).
-- **linux**: unzip and run `./twenty2020`.
-- **web**: static files; host them anywhere (GitHub Pages, Netlify, etc.).
-  Notifications on web need HTTPS (or `localhost`).
+- **android-apk**: unzip, copy `app-release.apk` to the phone, open it, allow
+  "install from unknown sources".
+- **windows**: unzip, run `twenty2020.exe`. To start it with Windows, press
+  Win+R, type `shell:startup`, and put a shortcut to the exe in that folder.
+- **linux**: unzip, `chmod +x twenty2020`, run it. Needs the GTK 3 and
+  AppIndicator libraries (already on Ubuntu/Mint). On GNOME without
+  AppIndicator support, install the "AppIndicator" extension to see the icon.
+  To autostart, add it in your desktop's "Startup Applications".
+
+### Web app
+Pushing to `main` publishes `webapp/` to GitHub Pages at
+`https://udogg.github.io/twenty2020/`. One-time setup: repo **Settings →
+Pages → Source: GitHub Actions**. In Chrome/Edge use "Install app" in the
+address bar to get it in its own window. To try it locally:
+
+```bash
+cd webapp && python3 -m http.server 8000
+```
 
 ### iPhone (free, no paid developer account)
 Needs a Mac. Apps installed with a free Apple ID stop opening after **7 days**,
@@ -63,4 +77,5 @@ flutter run            # pick a device
 flutter test
 ```
 
-All the app code is in `lib/main.dart`.
+Phone app: `lib/main.dart`. Web app: `webapp/index.html`. Tray app:
+`desktop/src/main.rs` (`cd desktop && cargo run`).

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>20-20-20 Eye Breaks</title>
+<meta name="theme-color" content="#00796b">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="20-20-20">
+<style>
+  :root { color-scheme: light dark; --accent: #00796b; --bg: #f4faf9; --fg: #172322; --soft: #b2dfdb; }
+  @media (prefers-color-scheme: dark) { :root { --accent: #4db6ac; --bg: #0f1716; --fg: #e3efed; --soft: #1d3b37; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--fg);
+         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; padding: 24px; }
+  main { width: 100%; max-width: 420px; }
+  h1 { font-weight: 400; font-size: 2rem; margin: 0 0 4px; letter-spacing: .05em; }
+  .clock { font-size: 4.5rem; font-variant-numeric: tabular-nums; margin: 4px 0 24px; }
+  button { font: inherit; width: 100%; height: 56px; border-radius: 28px; border: 1px solid var(--accent); cursor: pointer;
+           background: var(--accent); color: #fff; font-size: 1.05rem; }
+  button.off { background: transparent; color: var(--accent); }
+  .link { background: none; border: none; color: var(--accent); height: auto; margin-top: 12px; padding: 8px; }
+  .muted { opacity: .7; font-size: .85rem; margin-top: 24px; }
+  .warn { color: #c62828; margin-top: 12px; }
+  #break { position: fixed; inset: 0; background: var(--soft); display: none; place-items: center; }
+  #break.on { display: grid; }
+  #break .n { font-size: 6rem; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <h1>20 · 20 · 20</h1>
+  <div>Every 20 minutes, look at something 20&nbsp;ft (6&nbsp;m) away for 20 seconds.</div>
+  <p id="label" style="margin-top:40px">Reminders are off</p>
+  <div class="clock" id="clock">--:--</div>
+  <button id="toggle">Start reminders</button>
+  <button class="link" id="test">Send a test notification</button>
+  <div class="warn" id="warn" hidden></div>
+  <div class="muted">Keep this tab or app open (minimised is fine) to get reminders.</div>
+</main>
+<div id="break"><div>
+  <div style="font-size:4.5rem">👀</div>
+  <div style="font-size:1.8rem">Look far away</div>
+  <div class="n" id="left">20</div>
+  <button class="link" id="done">Done</button>
+</div></div>
+
+<script>
+const INTERVAL = 20 * 60, BREAK = 20, KEY = 'startedAtMs';
+const TITLE = '👀 Eye break!', BODY = 'Look at something far away (6+ m / 20 ft) for 20 seconds.';
+const $ = id => document.getElementById(id);
+let startedAt = Number(localStorage.getItem(KEY)) || null;
+let lastCycle = startedAt ? cycles() : 0;
+let breakUntil = null;
+
+const swReady = 'serviceWorker' in navigator
+  ? navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).catch(() => null)
+  : Promise.resolve(null);
+
+function cycles() { return Math.floor((Date.now() - startedAt) / 1000 / INTERVAL); }
+const pad = n => String(n).padStart(2, '0');
+
+async function askPermission() {
+  if (!('Notification' in window)) return false;
+  if (Notification.permission === 'granted') return true;
+  return (await Notification.requestPermission()) === 'granted';
+}
+
+async function notify(title = TITLE, body = BODY) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const reg = await swReady;
+  const opts = { body, icon: 'icon-192.png', tag: 'eye-break', renotify: true, requireInteraction: false };
+  try { reg ? await reg.showNotification(title, opts) : new Notification(title, opts); } catch (e) { console.warn(e); }
+}
+
+function beep() { // gentle tone, in case notifications are muted
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)(), o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = 660; g.gain.setValueAtTime(0.15, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+    o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.6);
+  } catch (_) {}
+}
+
+function tick() {
+  if (startedAt) {
+    const c = cycles();
+    if (c > lastCycle) { lastCycle = c; notify(); beep(); breakUntil = Date.now() + BREAK * 1000; }
+    const left = INTERVAL - Math.floor((Date.now() - startedAt) / 1000) % INTERVAL;
+    $('clock').textContent = pad(Math.floor(left / 60)) + ':' + pad(left % 60);
+  } else {
+    $('clock').textContent = '--:--';
+  }
+  if (breakUntil && Date.now() >= breakUntil) breakUntil = null;
+  $('break').classList.toggle('on', !!breakUntil);
+  if (breakUntil) $('left').textContent = Math.ceil((breakUntil - Date.now()) / 1000);
+  $('label').textContent = startedAt ? 'Next break in' : 'Reminders are off';
+  $('toggle').textContent = startedAt ? 'Stop reminders' : 'Start reminders';
+  $('toggle').classList.toggle('off', !!startedAt);
+}
+
+$('toggle').onclick = async () => {
+  if (startedAt) {
+    startedAt = null; breakUntil = null; localStorage.removeItem(KEY);
+  } else {
+    const ok = await askPermission();
+    $('warn').hidden = ok;
+    $('warn').textContent = 'Notifications are blocked. Allow them for this site, or reminders will only show on this page.';
+    startedAt = Date.now(); lastCycle = 0; localStorage.setItem(KEY, startedAt);
+  }
+  tick();
+};
+$('test').onclick = async () => { if (await askPermission()) notify(); else { $('warn').hidden = false; $('warn').textContent = 'Notifications are blocked for this site.'; } };
+$('done').onclick = () => { breakUntil = null; tick(); };
+
+tick();
+setInterval(tick, 1000);
+</script>
+</body>
+</html>
