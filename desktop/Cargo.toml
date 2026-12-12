@@ -9,6 +9,9 @@ tray-icon = "0.28"
 tao = "0.38"
 notify-rust = "4"
 
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"
+
 [profile.release]
 opt-level = "z"
 lto = true
