@@ -12,14 +12,30 @@ use tray_icon::{Icon, TrayIconBuilder};
 const INTERVAL: Duration = Duration::from_secs(20 * 60);
 const BREAK: Duration = Duration::from_secs(20);
 
+/// Windows shows this ID's registered name as the notification's sender
+/// (without it, notifications say "Windows PowerShell").
+#[cfg(windows)]
+const APP_ID: &str = "Twenty2020.EyeBreaks";
+
+/// Registers the app's name for Windows notifications under the current user
+/// (HKCU\Software\Classes\AppUserModelId). No admin rights needed.
+#[cfg(windows)]
+fn register_app_id() {
+    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    let path = format!(r"Software\Classes\AppUserModelId\{APP_ID}");
+    if let Ok((key, _)) = RegKey::predef(HKEY_CURRENT_USER).create_subkey(path) {
+        let _ = key.set_value("DisplayName", &"20-20-20");
+    }
+}
+
 fn notify(title: &'static str, body: &'static str) {
     // Off the UI thread so a slow notification service never freezes the tray.
     std::thread::spawn(move || {
-        let _ = notify_rust::Notification::new()
-            .appname("20-20-20")
-            .summary(title)
-            .body(body)
-            .show();
+        let mut n = notify_rust::Notification::new();
+        n.appname("20-20-20").summary(title).body(body);
+        #[cfg(windows)]
+        n.app_id(APP_ID);
+        let _ = n.show();
     });
 }
 
@@ -49,6 +65,9 @@ fn icon() -> Icon {
 }
 
 fn main() {
+    #[cfg(windows)]
+    register_app_id();
+
     let event_loop = EventLoopBuilder::<()>::with_user_event().build();
     // Wake the loop once a second (timer-based waits don't fire reliably with
     // no window open on Linux).
