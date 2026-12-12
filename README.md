@@ -21,15 +21,18 @@ A tiny app that reminds you every **20 minutes** to look at something
 
 ## Getting the apps
 
-Every push runs **Actions → Build apps**. Open the latest run and download from
-**Artifacts**:
+Download from the latest release (no GitHub account needed):
+**https://github.com/UDogg/twenty2020/releases/latest**. A new release is
+published automatically on every push to `main`.
 
-- **android-apk**: unzip, copy `app-release.apk` to the phone, open it, allow
-  "install from unknown sources".
-- **windows**: unzip, run `twenty2020.exe`. To start it with Windows, press
-  Win+R, type `shell:startup`, and put a shortcut to the exe in that folder.
-- **linux**: unzip, `chmod +x twenty2020`, run it. Needs the GTK 3 and
-  AppIndicator libraries (already on Ubuntu/Mint). On GNOME without
+- **twenty2020-android.apk**: open it on the phone, allow "install unknown
+  apps". On OnePlus/Xiaomi/Samsung etc. also set **Settings → Apps → 20-20-20
+  → Battery → Unrestricted** so reminders aren't stopped.
+- **twenty2020-windows.exe**: run it (SmartScreen: More info → Run anyway). To
+  start it with Windows, press Win+R, type `shell:startup`, and put a shortcut
+  to the exe in that folder.
+- **twenty2020-linux**: `chmod +x twenty2020-linux`, run it. Needs the GTK 3
+  and AppIndicator libraries (already on Ubuntu/Mint). On GNOME without
   AppIndicator support, install the "AppIndicator" extension to see the icon.
   To autostart, add it in your desktop's "Startup Applications".
 
