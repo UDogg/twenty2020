@@ -17,7 +17,7 @@ use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEv
 const INTERVAL: Duration = Duration::from_secs(20 * 60);
 const BREAK: Duration = Duration::from_secs(20);
 /// While a break is overdue and the alert was dismissed, alert again this often.
-const REALERT: Duration = Duration::from_secs(5 * 60);
+const REALERT: Duration = Duration::from_secs(60);
 /// Linux: every notification reuses this ID, so a new one replaces the last.
 #[cfg(not(windows))]
 const NOTIFICATION_ID: u32 = 2020;
