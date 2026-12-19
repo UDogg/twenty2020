@@ -13,11 +13,21 @@ A tiny app that reminds you every **20 minutes** to look at something
 
 - **Android / iPhone / macOS**: tap **Start reminders** once. The OS repeats
   the notification, so it keeps working when the app is closed.
-- **Windows / Linux tray app**: runs in the system tray and starts reminding as
-  soon as it opens. Each break sends "look away" and, 20 seconds later,
-  "done". Right-click the tray icon for **Pause**, **Test**, **Quit**.
-- **Web**: works while the tab (or installed web app) is open; minimised is
-  fine. Shows a 20-second countdown on screen and plays a soft beep.
+- **Windows / Linux tray app**: runs in the system tray and starts counting as
+  soon as it opens. At 20 minutes the timer **stops and waits for you**: the
+  tray icon turns red and an alert stays on screen until you click it (sent
+  again every 5 minutes if you dismiss it). Click the alert, its **Start
+  20-second break** button, the tray menu item, or (Windows) the tray icon to
+  start the break; you get "done" 20 seconds later, and the next 20 minutes
+  count from your click. Right-click the tray icon for **Pause**, **Test**,
+  **Quit**.
+- **Web**: works while the tab (or installed web app) is open, even in the
+  background. The tab title shows the countdown (`⏱ 14:32 · 20-20-20`). At 20
+  minutes the timer **stops and waits for you**: the tab title flashes
+  `👀 BREAK TIME!`, the tab icon turns red, a chime plays, and the notification
+  stays on screen until clicked (re-sent every 5 minutes if you're away).
+  Clicking the notification or the button starts the 20-second break, and the
+  next 20 minutes count from that click.
 
 ## Getting the apps
 

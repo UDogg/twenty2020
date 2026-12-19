@@ -6,28 +6,34 @@
 <title>20-20-20 Eye Breaks</title>
 <meta name="theme-color" content="#00796b">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" id="favicon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="20-20-20">
 <style>
-  :root { color-scheme: light dark; --accent: #00796b; --bg: #f4faf9; --fg: #172322; --soft: #b2dfdb; }
-  @media (prefers-color-scheme: dark) { :root { --accent: #4db6ac; --bg: #0f1716; --fg: #e3efed; --soft: #1d3b37; } }
+  :root { color-scheme: light dark; --accent: #00796b; --bg: #f4faf9; --fg: #172322; --soft: #b2dfdb; --alert: #d84315; }
+  @media (prefers-color-scheme: dark) { :root { --accent: #4db6ac; --bg: #0f1716; --fg: #e3efed; --soft: #1d3b37; --alert: #ff7043; } }
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--fg);
          font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; padding: 24px; }
   main { width: 100%; max-width: 420px; }
   h1 { font-weight: 400; font-size: 2rem; margin: 0 0 4px; letter-spacing: .05em; }
-  .clock { font-size: 4.5rem; font-variant-numeric: tabular-nums; margin: 4px 0 24px; }
+  .clock { font-size: 4.5rem; font-variant-numeric: tabular-nums; margin: 4px 0 4px; }
+  .since { opacity: .75; margin-bottom: 24px; min-height: 1.5em; font-variant-numeric: tabular-nums; }
   button { font: inherit; width: 100%; height: 56px; border-radius: 28px; border: 1px solid var(--accent); cursor: pointer;
            background: var(--accent); color: #fff; font-size: 1.05rem; }
   button.off { background: transparent; color: var(--accent); }
-  .link { background: none; border: none; color: var(--accent); height: auto; margin-top: 12px; padding: 8px; }
+  .link { background: none; border: none; color: var(--accent); height: auto; margin-top: 12px; padding: 8px; width: auto; }
   .muted { opacity: .7; font-size: .85rem; margin-top: 24px; }
   .warn { color: #c62828; margin-top: 12px; }
-  #break { position: fixed; inset: 0; background: var(--soft); display: none; place-items: center; }
-  #break.on { display: grid; }
+  .overlay { position: fixed; inset: 0; display: none; place-items: center; padding: 24px; }
+  .overlay.on { display: grid; }
+  #break { background: var(--soft); }
   #break .n { font-size: 6rem; font-variant-numeric: tabular-nums; }
+  #waiting { background: var(--alert); color: #fff; animation: pulse 1.2s ease-in-out infinite alternate; }
+  #waiting button { background: #fff; color: var(--alert); border-color: #fff; font-weight: 600; max-width: 360px; }
+  @keyframes pulse { from { filter: brightness(1); } to { filter: brightness(1.15); } }
+  @media (prefers-reduced-motion: reduce) { #waiting { animation: none; } }
 </style>
 </head>
 <body>
@@ -36,12 +42,23 @@
   <div>Every 20 minutes, look at something 20&nbsp;ft (6&nbsp;m) away for 20 seconds.</div>
   <p id="label" style="margin-top:40px">Reminders are off</p>
   <div class="clock" id="clock">--:--</div>
+  <div class="since" id="since"></div>
   <button id="toggle">Start reminders</button>
   <button class="link" id="test">Send a test notification</button>
   <div class="warn" id="warn" hidden></div>
-  <div class="muted">Keep this tab or app open (minimised is fine) to get reminders.</div>
+  <div class="muted">Keep this tab or app open (in the background is fine). At each break the
+    timer stops and waits until you click.</div>
 </main>
-<div id="break"><div>
+
+<!-- Shown when 20 minutes are up: the timer is stopped until you click. -->
+<div class="overlay" id="waiting"><div>
+  <div style="font-size:4.5rem">👀</div>
+  <div style="font-size:2rem; font-weight:600">Time for an eye break</div>
+  <p id="overdue" style="font-variant-numeric: tabular-nums"></p>
+  <button id="startBreak">Start 20-second break</button>
+</div></div>
+
+<div class="overlay" id="break"><div>
   <div style="font-size:4.5rem">👀</div>
   <div style="font-size:1.8rem">Look far away</div>
   <div class="n" id="left">20</div>
@@ -49,19 +66,31 @@
 </div></div>
 
 <script>
-const INTERVAL = 20 * 60, BREAK = 20, KEY = 'startedAtMs';
-const TITLE = '👀 Eye break!', BODY = 'Look at something far away (6+ m / 20 ft) for 20 seconds.';
+const INTERVAL = 20 * 60 * 1000, BREAK = 20 * 1000, REALERT = 5 * 60 * 1000;
+const TITLE = '👀 Eye break!', BODY = 'Time to look 6+ m (20 ft) away. Click to start your 20-second break.';
+const APP = '20-20-20';
 const $ = id => document.getElementById(id);
-let startedAt = Number(localStorage.getItem(KEY)) || null;
-let lastCycle = startedAt ? cycles() : 0;
-let breakUntil = null;
 
+// State, saved so a reload or reopened tab picks up where it left off.
+//   cycleStart:   when the current 20 minutes began (Start or your last click), null = off
+//   waitingSince: when 20 minutes ran out; the timer stays stopped until you click
+let cycleStart = Number(localStorage.getItem('cycleStart')) || null;
+let waitingSince = Number(localStorage.getItem('waitingSince')) || null;
+let breakUntil = null, lastAlert = 0, flash = false;
+
+function save() {
+  cycleStart ? localStorage.setItem('cycleStart', cycleStart) : localStorage.removeItem('cycleStart');
+  waitingSince ? localStorage.setItem('waitingSince', waitingSince) : localStorage.removeItem('waitingSince');
+}
+localStorage.removeItem('startedAtMs'); // from the previous version
+
+// mm:ss; countdowns round up (like a kitchen timer), elapsed time rounds down.
+const fmt = (ms, up = false) => { const s = Math.max(0, (up ? Math.ceil : Math.floor)(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+
+// ---- notifications, sound, favicon -------------------------------------------------
 const swReady = 'serviceWorker' in navigator
   ? navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).catch(() => null)
   : Promise.resolve(null);
-
-function cycles() { return Math.floor((Date.now() - startedAt) / 1000 / INTERVAL); }
-const pad = n => String(n).padStart(2, '0');
 
 async function askPermission() {
   if (!('Notification' in window)) return false;
@@ -72,51 +101,133 @@ async function askPermission() {
 async function notify(title = TITLE, body = BODY) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const reg = await swReady;
-  const opts = { body, icon: 'icon-192.png', tag: 'eye-break', renotify: true, requireInteraction: false };
+  // requireInteraction keeps it on screen until clicked (Chrome/Edge/Firefox desktop).
+  const opts = { body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'eye-break', renotify: true,
+                 requireInteraction: true, vibrate: [300, 150, 300, 150, 300] };
   try { reg ? await reg.showNotification(title, opts) : new Notification(title, opts); } catch (e) { console.warn(e); }
 }
 
-function beep() { // gentle tone, in case notifications are muted
-  try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)(), o = ctx.createOscillator(), g = ctx.createGain();
-    o.frequency.value = 660; g.gain.setValueAtTime(0.15, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
-    o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.6);
-  } catch (_) {}
+async function clearNotifications() {
+  const reg = await swReady;
+  if (reg && reg.getNotifications) (await reg.getNotifications({ tag: 'eye-break' })).forEach(n => n.close());
 }
 
+// One AudioContext, unlocked by your first click, so the chime also plays in background tabs.
+let audio = null;
+function unlockAudio() {
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (_) {}
+}
+function chime() {
+  if (!audio) return;
+  audio.resume();
+  [660, 880, 1100].forEach((f, i) => {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.25;
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.5);
+  });
+}
+
+const ALERT_ICON = 'data:image/svg+xml,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#d84315"/>' +
+  '<text x="32" y="45" font-size="38" text-anchor="middle" font-family="Arial" font-weight="bold" fill="#fff">!</text></svg>');
+function setFavicon(alert) {
+  const href = alert ? ALERT_ICON : 'icon-192.png';
+  if ($('favicon').getAttribute('href') !== href) $('favicon').setAttribute('href', href);
+}
+
+// ---- state changes -------------------------------------------------------------------
+function enterWaiting(at) {
+  waitingSince = at; save();
+  lastAlert = Date.now(); notify(); chime();
+}
+
+function startBreak() {
+  if (!cycleStart) return;
+  unlockAudio();
+  const now = Date.now();
+  waitingSince = null; cycleStart = now; breakUntil = now + BREAK; save();
+  clearNotifications();
+  tick();
+}
+
+// ---- main loop -----------------------------------------------------------------------
 function tick() {
-  if (startedAt) {
-    const c = cycles();
-    if (c > lastCycle) { lastCycle = c; notify(); beep(); breakUntil = Date.now() + BREAK * 1000; }
-    const left = INTERVAL - Math.floor((Date.now() - startedAt) / 1000) % INTERVAL;
-    $('clock').textContent = pad(Math.floor(left / 60)) + ':' + pad(left % 60);
+  const now = Date.now();
+  if (cycleStart && !waitingSince && now - cycleStart >= INTERVAL) enterWaiting(cycleStart + INTERVAL);
+  // Still waiting? Remind again every few minutes in case the first alert was missed.
+  if (waitingSince && now - lastAlert >= REALERT) { lastAlert = now; notify(); chime(); }
+  if (breakUntil && now >= breakUntil) breakUntil = null;
+
+  const waiting = !!waitingSince, onBreak = !!breakUntil;
+  $('waiting').classList.toggle('on', waiting);
+  $('break').classList.toggle('on', onBreak && !waiting);
+  setFavicon(waiting);
+  flash = !flash;
+
+  if (!cycleStart) {
+    document.title = '20-20-20 Eye Breaks';
+    $('clock').textContent = '--:--'; $('since').textContent = '';
+    $('label').textContent = 'Reminders are off';
+  } else if (waiting) {
+    const over = fmt(now - waitingSince);
+    document.title = flash ? '👀 BREAK TIME!' : '⏸ ' + over + ' · click me';
+    $('overdue').textContent = 'Timer stopped · waiting ' + over;
+  } else if (onBreak) {
+    const left = Math.ceil((breakUntil - now) / 1000);
+    document.title = '👀 Look away · ' + left + 's';
+    $('left').textContent = left;
   } else {
-    $('clock').textContent = '--:--';
+    const left = fmt(INTERVAL - (now - cycleStart), true);
+    document.title = '⏱ ' + left + ' · ' + APP;
+    $('label').textContent = 'Next break in';
+    $('clock').textContent = left;
+    $('since').textContent = fmt(now - cycleStart) + ' since your last break';
   }
-  if (breakUntil && Date.now() >= breakUntil) breakUntil = null;
-  $('break').classList.toggle('on', !!breakUntil);
-  if (breakUntil) $('left').textContent = Math.ceil((breakUntil - Date.now()) / 1000);
-  $('label').textContent = startedAt ? 'Next break in' : 'Reminders are off';
-  $('toggle').textContent = startedAt ? 'Stop reminders' : 'Start reminders';
-  $('toggle').classList.toggle('off', !!startedAt);
+  $('toggle').textContent = cycleStart ? 'Stop reminders' : 'Start reminders';
+  $('toggle').classList.toggle('off', !!cycleStart);
 }
 
+// ---- buttons ------------------------------------------------------------------------
 $('toggle').onclick = async () => {
-  if (startedAt) {
-    startedAt = null; breakUntil = null; localStorage.removeItem(KEY);
+  unlockAudio();
+  if (cycleStart) {
+    cycleStart = null; waitingSince = null; breakUntil = null; save(); clearNotifications();
   } else {
     const ok = await askPermission();
     $('warn').hidden = ok;
-    $('warn').textContent = 'Notifications are blocked. Allow them for this site, or reminders will only show on this page.';
-    startedAt = Date.now(); lastCycle = 0; localStorage.setItem(KEY, startedAt);
+    $('warn').textContent = 'Notifications are blocked. Allow them for this site, or alerts will only show in this tab.';
+    cycleStart = Date.now(); waitingSince = null; save();
   }
   tick();
 };
-$('test').onclick = async () => { if (await askPermission()) notify(); else { $('warn').hidden = false; $('warn').textContent = 'Notifications are blocked for this site.'; } };
+$('test').onclick = async () => {
+  unlockAudio();
+  if (await askPermission()) { notify('👀 Test', 'Notifications are working.'); chime(); }
+  else { $('warn').hidden = false; $('warn').textContent = 'Notifications are blocked for this site.'; }
+};
+$('startBreak').onclick = startBreak;
 $('done').onclick = () => { breakUntil = null; tick(); };
+document.addEventListener('pointerdown', unlockAudio, { once: true });
 
+// Clicking the notification (handled in sw.js) starts the break.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'start-break' && waitingSince) startBreak(); });
+}
+if (new URLSearchParams(location.search).has('break')) {
+  history.replaceState(null, '', location.pathname);
+  tick(); if (waitingSince) startBreak();
+}
+
+// Tick from a Web Worker: browsers slow down timers in background tabs, but much less in workers,
+// so the tab title and alerts stay on time while you're in other tabs.
 tick();
-setInterval(tick, 1000);
+try {
+  const w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 1000)'], { type: 'text/javascript' })));
+  w.onmessage = tick;
+} catch (_) { setInterval(tick, 1000); }
+document.addEventListener('visibilitychange', tick);
 </script>
 </body>
 </html>
